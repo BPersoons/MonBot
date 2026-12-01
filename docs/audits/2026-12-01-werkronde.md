@@ -66,3 +66,7 @@ Nagerekend zonder bevinding: de diagnose bij px 69,554 en 69,623 (0,16 tegen 0,1
 2. **Verwerkt:** grenstoets `test_spot_verkoop_grens_ligt_op_het_hl_minimum_van_10` (mutatie 10 → 11 nu rood). De vraag naar de limietprijs blijft open; eerste echte spot-fill na de deploy controleren in `userFillsByTime`.
 3. Erkend, geen actie (HYPE ~$69).
 4. **Verwerkt:** oude zin gemarkeerd als vervangen; DeFiLlama-cijfers en ~$0,4 mln USDS op Arbitrum toegevoegd aan `rente_ladder`.
+
+## Deploy (01-12)
+**Hot-patch** van `utils/basis_hype.py` na commit e97ded4 (LF, md5 `20f6eb3f…` op host en in de container), herstart 08:31 UTC. Dashboard 200, RestartCount 0, 0 ERROR/Traceback in de logs sinds de herstart. Eerste basiscyclus met de nieuwe code 08:39 UTC: fouten 0, hefboom 1,94x binnen de band, dus geen order. NAV $5.236,67. De eerste echte spotverkoop volgt bij de volgende bijsturing boven 2x; controleer die in `userFillsByTime` (evaluatie 08-12). SSH naar de VM viel na de herstart drie keer weg (plink exit 1, VM RUNNING); Cloud Logging werkte wel.
+- Overzichtspagina gebouwd (VM-stand 08:17 UTC), **niet gepubliceerd**: geen artifact-tool in de geplande sessie. `config/agenda.json` ongewijzigd: de twee vragen van 18-11 staan open.
