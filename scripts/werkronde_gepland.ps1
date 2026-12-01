@@ -85,6 +85,17 @@ $env:PYTHONIOENCODING = 'utf-8'
 Set-Location $Repo
 
 Schrijf ('START modus=' + $modus + ' repo=' + $Repo)
+
+# Vorige ronde zonder eindregel = het script zelf is weggevallen (pc uit of in slaap) en heeft
+# dus ook niet kunnen melden. Gebeurde 24-11: niemand wist dat die ronde niet rond kwam.
+if ($modus -eq 'gepland') {
+    $vorige = Get-ChildItem -Path $LogDir -Filter '*_gepland.log' |
+        Where-Object { $_.FullName -ne $Log } | Sort-Object Name | Select-Object -Last 1
+    if ($vorige -and -not (Select-String -Path $vorige.FullName -Pattern ' exit=| START MISLUKT| TIJD OP' -Quiet)) {
+        Schrijf ('VORIGE RONDE ZONDER EINDREGEL: ' + $vorige.Name)
+        Stuur-Telegram ('Vorige geplande werkronde (' + $vorige.Name + ') is halverwege weggevallen zonder eindbericht (pc uit of in slaap?). Deze ronde pakt de draad op.')
+    }
+}
 $pull = (& git -C $Repo pull --ff-only 2>&1 | Out-String).Trim()
 Schrijf ('git pull: ' + $pull)
 

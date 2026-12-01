@@ -45,6 +45,8 @@ LEV_MIN = 1.0
 LEV_MAX = 2.0
 LEVERAGE_INSTELLING = 2          # HL-instelling op de perp (cross)
 MIN_ORDER_USD = 11.0             # HL-minimum $10, met marge
+HL_MIN_USD = 10.0                # het echte HL-minimum: daaronder weigert HL de order
+LOT = 0.01                       # orderstap HYPE (spot en perp)
 HEDGE_TOL = 0.03
 STOP_VERLIES_PCT = 50.0
 FUNDING_STOP_DAGEN = 7
@@ -56,6 +58,18 @@ API = "https://api.hyperliquid.xyz/info"
 
 
 # ── pure planning (getoetst zonder netwerk) ───────────────────────────────────
+
+def _lot_omlaag(q):
+    """Naar beneden op de orderstap. De epsilon vangt 0.29/0.01 = 28.999… op."""
+    return math.floor(q / LOT + 1e-9) * LOT
+
+
+def _min_qty(px):
+    """Kleinste veelvoud van LOT dat MIN_ORDER_USD haalt. Beide poten van een bijsturing
+    krijgen dezelfde hoeveelheid; anders viel de spotpoot (naar beneden afgerond) onder het
+    minimum en verkleinde alleen de short (werkronde 01-12)."""
+    return math.ceil(MIN_ORDER_USD / px / LOT - 1e-9) * LOT
+
 
 def waarde(t):
     try:
@@ -137,10 +151,17 @@ def plan(t, inleg_usd, funding_7d, afbouwen=False, afgebouwd=None, live=True):
         if verschil > 0 and t["perp_av"] < t["spot_hype"] * t["px"] / LEV_MAX:
             # Te weinig marge om de spot te dekken: eerst spot terug naar het doel,
             # alle spot-USDC naar perp, dan pas de short.
+            # Lost ook de spot-USDC het niet op en ligt het overschot onder het minimum, dan
+            # toch het minimum verkopen: anders blijft de hedge scheef en duwt short_volgt_spot
+            # de hefboom tegen 2x (werkronde 01-12, heen en weer met de bijsturing).
             stappen = []
-            if (t["spot_hype"] - n_doel / t["px"]) * t["px"] >= MIN_ORDER_USD:
-                stappen.append({"stap": "spot_verkoop", "qty": t["spot_hype"] - n_doel / t["px"],
-                                "reden": reden})
+            overschot = t["spot_hype"] - n_doel / t["px"]
+            if overschot > 0:
+                if t["perp_av"] + t["spot_usdc"] < t["spot_hype"] * t["px"] / LEV_MAX:
+                    overschot = max(overschot, _min_qty(t["px"]))
+                q = _lot_omlaag(min(overschot, t["spot_hype"]))
+                if q * t["px"] >= MIN_ORDER_USD:
+                    stappen.append({"stap": "spot_verkoop", "qty": q, "reden": reden})
             return stappen + [{"stap": "verdeel_kas", "doel_spot": 0.0, "reden": reden},
                               {"stap": "short_volgt_spot", "reden": reden}]
         return [{"stap": "short_volgt_spot", "reden": reden}]
@@ -152,13 +173,14 @@ def plan(t, inleg_usd, funding_7d, afbouwen=False, afgebouwd=None, live=True):
             # Boven 2x wordt de short ALTIJD kleiner, ook als er spot-USDC ligt waardoor
             # het doel een grotere spot zou geven (A1 r2: dan kocht hij spot en weigerde HL
             # de grotere short). En minstens het HL-minimum, zodat 2x nooit blijft staan.
-            dq = min(dq, -MIN_ORDER_USD / t["px"])
+            dq = min(dq, -_min_qty(t["px"]))
         if abs(dq) * t["px"] < MIN_ORDER_USD:
             return [{"stap": "niets", "reden": "hefboom %.2fx maar bijsturen < $%.0f" % (h, MIN_ORDER_USD)}]
         reden = "hefboom %.2fx" % h
         if dq < 0:   # koers omhoog: short kleiner, spot verkopen, USDC naar marge
-            return [{"stap": "short_kleiner", "qty": -dq, "reden": reden},
-                    {"stap": "spot_verkoop", "qty": -dq, "reden": reden},
+            q = _lot_omlaag(min(-dq, t["spot_hype"], t["short_hype"]))   # één hoeveelheid voor beide poten
+            return [{"stap": "short_kleiner", "qty": q, "reden": reden},
+                    {"stap": "spot_verkoop", "qty": q, "reden": reden},
                     {"stap": "verdeel_kas", "doel_spot": 0.0, "reden": reden}]
         return [{"stap": "verdeel_kas", "doel_spot": t["spot_usdc"] + dq * t["px"] / SPOT_KOOP_FRACTIE,
                  "reden": reden},
@@ -294,8 +316,11 @@ class BasisHype:
                 raise RuntimeError("spot-koop mislukt")
             time.sleep(2)   # anders ziet short_volgt_spot de fill soms nog niet (A1 r2)
         elif s == "spot_verkoop":
-            qty = math.floor(min(stap["qty"], t["spot_hype"]) / prec) * prec
-            if qty * t["px"] >= MIN_ORDER_USD and not self.ex.create_spot_order(COIN, "sell", qty):
+            qty = _lot_omlaag(min(stap["qty"], t["spot_hype"]))
+            if qty * t["px"] < HL_MIN_USD:
+                # Een geplande verkoop stil overslaan liet de short alleen krimpen (01-12).
+                raise RuntimeError("spot-verkoop te klein ($%.2f)" % (qty * t["px"]))
+            if not self.ex.create_spot_order(COIN, "sell", qty):
                 raise RuntimeError("spot-verkoop mislukt")
         elif s == "short_kleiner":
             qty = round(min(stap["qty"], t["short_hype"]), 2)

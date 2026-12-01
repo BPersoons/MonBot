@@ -147,7 +147,8 @@ def test_bijsturen_brengt_terug_naar_doel():
     t = T(spot=2.25, short=2.25, perp=24, px=56)
     st = plan(t, 150, 0.0001)
     doel_q = waarde(t) * bh.LEV_DOEL / (1 + bh.LEV_DOEL) / 56
-    assert st[0]["qty"] == pytest.approx(2.25 - doel_q)
+    assert st[0]["qty"] == pytest.approx(bh._lot_omlaag(2.25 - doel_q))   # op de orderstap (01-12)
+    assert st[0]["qty"] == st[1]["qty"]
 
 
 # ── afbouwen ──────────────────────────────────────────────────────────────────
@@ -383,3 +384,87 @@ def test_rem_na_te_veel_handelende_cycli(omgeving):
     b.run_cycle()
     b.run_cycle()
     assert ex.orders == [] and len(meldingen) == 1 and b.state["waarde_usd"] is not None
+
+
+# ── werkronde 01-12: de spotpoot viel stil weg onder het minimum ──────────────
+# Productie 23-11 en 01-12: short_kleiner rondde 0,158 af op 0,16 ($11,13), spot_verkoop
+# rondde af naar beneden op 0,15 ($10,43 < $11) en sloeg zichzelf zonder melding over.
+# Gevolg: alleen de short kromp, de hedge werd scheef, de short ging weer omhoog naar 2,01x:
+# vier keer heen en weer in drie uur, en in 10 dagen geen enkele spot-fill.
+
+def _stand_0537():
+    t = T(spot=1.139, short=1.06, perp=36.68, usdc=0.0, px=69.554)
+    return t, waarde(t)
+
+
+def test_boven_2x_verkopen_spot_en_short_dezelfde_hoeveelheid_boven_minimum():
+    t, w = _stand_0537()
+    p = plan(t, w, 0.0001)
+    assert stappen(p)[:2] == ["short_kleiner", "spot_verkoop"]
+    short_q = round(min(p[0]["qty"], t["short_hype"]), 2)          # zoals _voer_uit
+    spot_q = bh._lot_omlaag(min(p[1]["qty"], t["spot_hype"]))
+    assert short_q == pytest.approx(spot_q)
+    assert spot_q * t["px"] >= bh.MIN_ORDER_USD
+
+
+@pytest.mark.parametrize("px", [x / 7.0 for x in range(140, 1400, 13)])
+def test_boven_2x_beide_poten_gelijk_bij_elke_koers(px):
+    # notional 2,25x de marge: altijd boven de band
+    spot = 300.0 / px
+    t = T(spot=spot, short=spot, perp=spot * px / 2.02, px=px)
+    p = plan(t, waarde(t), 0.0001)
+    if stappen(p)[0] != "short_kleiner":
+        return
+    short_q = round(min(p[0]["qty"], t["short_hype"]), 2)
+    spot_q = bh._lot_omlaag(min(p[1]["qty"], t["spot_hype"]))
+    assert short_q == pytest.approx(spot_q) and spot_q * px >= bh.MIN_ORDER_USD
+
+
+def test_scheef_zonder_marge_en_overschot_onder_minimum_verkoopt_toch_spot():
+    # stand 01-12 03:03: spot $78,9 te groot voor $37 marge bij 2x, overschot maar $9,36
+    t = T(spot=1.139, short=0.98, perp=37.0, usdc=0.01, px=69.3)
+    p = plan(t, waarde(t), 0.0001)
+    assert stappen(p) == ["spot_verkoop", "verdeel_kas", "short_volgt_spot"]
+    assert bh._lot_omlaag(p[0]["qty"]) * t["px"] >= bh.MIN_ORDER_USD
+
+
+def test_geen_heen_en_weer_na_bijsturen(omgeving):
+    b, ex, st = omgeving[:3]
+    st.update(T(spot=1.139, short=1.06, perp=36.68, usdc=0.0, px=69.554))
+    b.run_cycle()
+    spot = [o for o in ex.orders if o[0] == "spot"]
+    perp = [o for o in ex.orders if o[0] == "perp"]
+    assert spot and spot[0][1] == "sell" and perp and perp[0][1] == "buy"
+    assert spot[0][2] == pytest.approx(perp[0][2])
+    ex.orders.clear()
+    for _ in range(3):
+        b.run_cycle()
+    assert ex.orders == []
+    assert abs(st["spot_hype"] - st["short_hype"]) * st["px"] < bh.MIN_ORDER_USD
+
+
+def test_spot_verkoop_onder_hl_minimum_faalt_luid(omgeving):
+    b, ex, st = omgeving[:3]
+    st.update(T(spot=1.0, short=1.0, perp=50.0, px=69.0))
+    with pytest.raises(RuntimeError, match="te klein"):
+        b._voer_uit({"stap": "spot_verkoop", "qty": 0.1, "reden": "toets"})
+    assert ex.orders == []
+
+
+@pytest.mark.parametrize("q", [0.29, 0.57, 0.58, 1.13, 0.16])
+def test_spot_verkoop_verliest_geen_lot_door_afronding(omgeving, q):
+    # floor(0.29 / 0.01) = 28: zonder epsilon verkocht de spotpoot een lot minder dan de short
+    b, ex, st = omgeving[:3]
+    st.update(T(spot=2.0, short=2.0, perp=80.0, px=69.0))
+    b._voer_uit({"stap": "spot_verkoop", "qty": q, "reden": "toets"})
+    assert ex.orders == [("spot", "sell", pytest.approx(q))]
+
+
+def test_spot_verkoop_grens_ligt_op_het_hl_minimum_van_10(omgeving):
+    # A1 01-12: $10,35 gaat de deur uit (boven HL's $10), $9,66 faalt luid
+    b, ex, st = omgeving[:3]
+    st.update(T(spot=2.0, short=2.0, perp=80.0, px=69.0))
+    b._voer_uit({"stap": "spot_verkoop", "qty": 0.15, "reden": "toets"})
+    assert ex.orders == [("spot", "sell", pytest.approx(0.15))]
+    with pytest.raises(RuntimeError, match="te klein"):
+        b._voer_uit({"stap": "spot_verkoop", "qty": 0.14, "reden": "toets"})
