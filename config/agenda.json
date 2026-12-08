@@ -7,6 +7,10 @@
      "uitleg": "Zes stops dit kwartaal (CRCL op 14-11, BABA op 17-11); netto gerealiseerd dit kwartaal −$57. Nu ~$219, ~25% onder zijn top. Hij betaalt ~8% per jaar funding op zijn posities; aandelenblootstelling kost via het indexfonds 0,07%. Advies: stoppen, posities reduceOnly sluiten, het geld terug naar het veilige potje. Akkoord? Zo niet, dan blijft de herbeoordeling op 22-12."},
     {"datum": "2026-11-18", "vraag": "HLP: nieuwe poort akkoord?",
      "uitleg": "Voorstel 16-11 (vervangt de poort van 4 weken): rollend 12 maanden minstens Aave + 3pp, geen rollend halfjaar onder nul, en een daling van hooguit 5% op dagdata. Tot dan geen geld in HLP. Akkoord of anders?"},
+    {"datum": "2026-12-08", "vraag": "HYPE-basis afbouwen (één commando)",
+     "uitleg": "De evaluatie haalde de lat niet: na twee maanden $115 op $115 inleg, en ook op papier levert HYPE nu ~5,3% per jaar tegen een lat van ~5,6%. Start in een sessie: ! bash scripts/basis_hype_afbouwen.sh. De volgende cyclus sluit de short en verkoopt de spot. Daarna in een sessie het geld (~$115) terug naar de hoofdwallet en de stroom boeken."},
+    {"datum": "2026-12-22", "vraag": "Aave op Ethereum als tweede renteplek?",
+     "uitleg": "Gas is geen bezwaar (~$0,22 heen en terug), maar het voordeel is klein en wisselt: +0,6pp over een jaar, −1,1pp de laatste 30 dagen. Een nieuwe keten voor het kasbeheer vraagt jouw akkoord en bouwwerk. Advies: nu niet; opnieuw als het verschil over 180 dagen ≥ 1pp is."},
     {"datum": "2026-12-22", "vraag": "Dip-koper: doorgaan?",
      "uitleg": "Herbeoordeling na een kwartaal: verdient hij meer dan de Nasdaq-100 over dezelfde periode, gecorrigeerd voor beta?"}
   ]
