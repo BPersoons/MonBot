@@ -1529,18 +1529,18 @@
     "Optimism/WETH": {
       "basis_levend": true,
       "basis_op": "2026-08-23T13:27:18+00:00",
-      "waarde_usd": 529.61,
-      "pool_usd": 70823937,
+      "waarde_usd": 530.62,
+      "pool_usd": 71785736,
       "geen_paar": false,
-      "gemeten": "2026-12-10T23:47:21+00:00"
+      "gemeten": "2026-12-12T00:12:23+00:00"
     },
     "Optimism/OP": {
       "basis_levend": false,
       "basis_op": "2026-08-23T13:27:18+00:00",
-      "waarde_usd": 8.05,
-      "pool_usd": 60785,
+      "waarde_usd": 8.07,
+      "pool_usd": 60478,
       "geen_paar": false,
-      "gemeten": "2026-12-10T23:47:21+00:00"
+      "gemeten": "2026-12-12T00:12:23+00:00"
     },
     "Optimism/GRG": {
       "basis_levend": false,
@@ -1548,7 +1548,7 @@
       "waarde_usd": 0.0,
       "pool_usd": 0,
       "geen_paar": true,
-      "gemeten": "2026-12-10T23:47:21+00:00"
+      "gemeten": "2026-12-12T00:12:23+00:00"
     },
     "Optimism/OPT": {
       "basis_levend": false,
@@ -1556,7 +1556,7 @@
       "waarde_usd": 0.0,
       "pool_usd": 0,
       "geen_paar": true,
-      "gemeten": "2026-12-10T23:47:21+00:00"
+      "gemeten": "2026-12-12T00:12:23+00:00"
     },
     "Optimism/BEARY": {
       "basis_levend": false,
@@ -1564,7 +1564,7 @@
       "waarde_usd": 0.0,
       "pool_usd": 0,
       "geen_paar": true,
-      "gemeten": "2026-12-10T23:47:21+00:00"
+      "gemeten": "2026-12-12T00:12:23+00:00"
     },
     "Arbitrum/USDC": {
       "basis_levend": false,
@@ -1655,5 +1655,5 @@
       "gemeten": "2026-12-10T23:47:21+00:00"
     }
   },
-  "laatst_gedraaid": "2026-12-10T23:47:21+00:00"
+  "laatst_gedraaid": "2026-12-12T00:12:23+00:00"
 }
