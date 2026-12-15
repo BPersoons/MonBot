@@ -2693,6 +2693,9 @@ class SwarmMonitor:
     _API_KEY_EXPIRY_DAYS   = 180
     _API_KEY_WARN_DAYS     = [170, 175, 180]
     _API_KEY_COOLDOWN_SEC  = 24 * 3600   # one alert per day per severity
+    # Eenmaal verlopen verandert er niets meer tot iemand de sleutel vernieuwt; twee keer
+    # per dag "URGENT" (11-12 t/m 15-12) maakte de melding ruis.
+    _API_KEY_EXPIRED_COOLDOWN_SEC = 7 * 24 * 3600
     _SECRETS_META_FILE     = "config/secrets_meta.json"
     _API_KEY_DATE_CACHE_TTL = 6 * 3600   # re-query GCP at most every 6h
     _api_key_date_cache: "Optional[Tuple[float, datetime]]" = None
@@ -2763,7 +2766,7 @@ class SwarmMonitor:
         if age_days >= 180:
             severity  = "🚨 URGENT"
             days_left = 0
-            cooldown  = 12 * 3600
+            cooldown  = self._API_KEY_EXPIRED_COOLDOWN_SEC
             alert_key = "api_key_expiry_urgent"
         elif age_days >= 175:
             severity  = "⚠️ DRINGEND"
@@ -2777,10 +2780,13 @@ class SwarmMonitor:
             alert_key = "api_key_expiry_warning"
 
         last_sent = self._sent_alerts.get(alert_key)
+        # Na een herstart zijn de stempels tijdzone-bewust (_load_alert_state) en is `now`
+        # hier naief; zonder dit crashte de check na elke herstart (audit 15-12).
+        if last_sent is not None and last_sent.tzinfo is not None:
+            last_sent = last_sent.replace(tzinfo=None)
         if last_sent and (now - last_sent).total_seconds() < cooldown:
             return
 
-        self._sent_alerts[alert_key] = now
         # Display address from meta file if available
         addr = ""
         try:
@@ -2793,14 +2799,18 @@ class SwarmMonitor:
         msg = (
             f"{severity}: *HL API wallet loopt af*\n"
             f"Wallet `{short}` is {age_days} dagen oud ({days_msg}).\n\n"
+            f"Raakt het kopen en verkopen van BTC/ETH (kopen en vasthouden), de funding-oogst "
+            f"van het kasbeheer en de gepauzeerde handelsbot. Rente, overboekingen, de "
+            f"dip-koper en de HYPE-basis werken door: die tekenen met een andere sleutel.\n\n"
             f"Stappen:\n"
             f"1. Maak nieuwe API wallet aan op Hyperliquid\n"
             f"2. Update `HL_WALLET_ADDRESS` + `HL_PRIVATE_KEY` in GCP Secret Manager\n"
-            f"3. `docker restart agent_trader_swarm`\n"
-            f"_(created\\_at wordt automatisch gelezen uit de nieuwe secret-versie)_"
+            f"3. `docker restart agent_trader_swarm`"
         )
-        if _telegram_token() and _telegram_chat_id():
-            self._send_telegram(msg)
+        # Pas stempelen als de melding weg is: met een wachttijd van een week zou een
+        # mislukte verzending anders een week stilte geven.
+        if not (_telegram_token() and _telegram_chat_id()) or self._send_telegram(msg):
+            self._sent_alerts[alert_key] = now
         logger.warning(
             f"SwarmMonitor: HL API wallet {age_days}d oud "
             f"(limiet {self._API_KEY_EXPIRY_DAYS}d, {days_msg})"
