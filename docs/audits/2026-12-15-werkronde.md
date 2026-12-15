@@ -64,3 +64,11 @@ Q4 −$76, de APY's, de simulaties en de 757 toetsen nagerekend. Agendavraag 'Aa
 - Plaatsingsvraag staat in PLAN voor M7.
 
 **r2 (2026-12-15): GO** voor commit en full deploy. V1-V4 gesloten; geen andere check met dezelfde tijdzonefout. Twee kleine punten verwerkt: slaagregel voor de hertoets (startjaren 2016 t/m 2019, alle vier), kHYPE-diepte gelijkgetrokken.
+
+## Uitvoering (15-12)
+- `python scripts/predeploy.py`: GROEN, 759 toetsen. Commit `dbd8087`, CI groen.
+- **Full deploy** 08:47 UTC via `deploy.ps1`, live verificatie 10/10. Daarna: dashboard 200, 0 herstarts, NAV $5.094,00 (vóór: $5.091,43), zes dip-posities met zes gelijke reduceOnly-stops, agenda en register bijgewerkt in de container.
+- Check 19 draaide in de eerste monitorronde (08:48 UTC) met de oude stempels zonder fout.
+- Geen kapitaalbeweging. HYPE-basis afbouwen blijft bij Bart (schakelaar).
+- Overzichtspagina gebouwd, niet gepubliceerd (geen artifact-tool in de geplande ronde).
+- Open: `.env.adk` in de image (eigen A1); twintig scorekaarten zijn 126 dagen oud (`research/track.py due`), verversen vóór de poort van 10-02-2027.
