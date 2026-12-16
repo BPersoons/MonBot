@@ -45,21 +45,21 @@
   ],
   "staat": {
     "Koda": {
-      "floor_usd": 884.0,
-      "vol24_usd": 3343.9,
-      "gemeten": "2026-12-15T03:14:21+00:00"
+      "floor_usd": 879.97,
+      "vol24_usd": 8760.53,
+      "gemeten": "2026-12-16T02:49:00+00:00"
     },
     "Otherdeed Expanded": {
-      "floor_usd": 95.33,
-      "vol24_usd": 3537.31,
-      "gemeten": "2026-12-15T03:14:21+00:00",
+      "floor_usd": 95.6,
+      "vol24_usd": 2347.11,
+      "gemeten": "2026-12-16T02:49:00+00:00",
       "laatste_melding": "2026-09-28T14:59:02+00:00"
     },
     "Gemesis": {
-      "floor_usd": 14.94,
-      "vol24_usd": 217.25,
-      "gemeten": "2026-12-15T03:14:21+00:00"
+      "floor_usd": 14.39,
+      "vol24_usd": 403.01,
+      "gemeten": "2026-12-16T02:49:00+00:00"
     }
   },
-  "laatst_gedraaid": "2026-12-15T03:14:21+00:00"
+  "laatst_gedraaid": "2026-12-16T02:49:00+00:00"
 }
