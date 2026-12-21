@@ -8,7 +8,7 @@
       "revenue_usd": 773689000.0
     },
     "2025-09": {
-      "eps": 1.84,
+      "eps": 2.14,
       "fcf_quarter_usd": 284713000.0,
       "gross_profit_usd": 1048872000.0,
       "operating_income_usd": 367982000.0,
@@ -167,7 +167,8 @@
       "revenue_usd": 4012934000.0
     },
     "2026-06": {
-      "eps": 1.56
+      "eps": 1.56,
+      "revenue_usd": 4934098000.0
     },
     "2026-09": {
       "eps": 1.67,
@@ -219,6 +220,10 @@
       "gross_profit_usd": 697874000.0,
       "operating_income_usd": 117621000.0,
       "revenue_usd": 875746000.0
+    },
+    "2026-10": {
+      "eps": 0.57,
+      "revenue_usd": 896906000.0
     }
   },
   "HUBS": {
@@ -301,7 +306,8 @@
       "revenue_usd": 586982000.0
     },
     "2026-06": {
-      "eps": 1.19
+      "eps": 1.19,
+      "revenue_usd": 562902000.0
     },
     "2026-09": {
       "eps": 1.61,
@@ -587,13 +593,14 @@
       "revenue_usd": 2480000000.0
     },
     "2025-09": {
-      "eps": 113.71,
+      "eps": 112.249049,
       "fcf_quarter_usd": 152000000.0,
       "gross_profit_usd": 198000000.0,
       "operating_income_usd": 84000000.0,
       "revenue_usd": 2540000000.0
     },
     "2025-12": {
+      "eps": 260.54137,
       "fcf_quarter_usd": 53000000.0,
       "gross_profit_usd": 191000000.0,
       "operating_income_usd": 65000000.0,
@@ -637,21 +644,21 @@
       "revenue_usd": 739433000.0
     },
     "2025-12": {
-      "eps": 39.0,
+      "eps": 0.39,
       "fcf_quarter_usd": 281607000.0,
       "gross_profit_usd": 683697000.0,
       "operating_income_usd": 256873000.0,
       "revenue_usd": 846791000.0
     },
     "2026-03": {
-      "eps": 8.0,
+      "eps": 0.08,
       "fcf_quarter_usd": 276035000.0,
       "gross_profit_usd": 506887000.0,
       "operating_income_usd": 66647000.0,
       "revenue_usd": 688857000.0
     },
     "2026-06": {
-      "eps": 14.0,
+      "eps": 0.14,
       "fcf_quarter_usd": 135999000.0,
       "gross_profit_usd": 530724000.0,
       "operating_income_usd": 101577000.0,
