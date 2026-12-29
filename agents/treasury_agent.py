@@ -1321,6 +1321,17 @@ class TreasuryAgent:
 
     # ── HL excess → yield ─────────────────────────────────────────────────────
 
+    def _is_blind(self) -> bool:
+        """Kon de laatste saldo-ronde iets niet lezen? Dan is elk totaal te laag en elk doel
+        dat daarvan is afgeleid fout: geen nieuwe bewegingen plannen. Tussen 23 en 29-12
+        werd zo 69 keer $31 uit de dip-koper besteld op een vermogen van $258 i.p.v. $2.773;
+        dat ging alleen niet door omdat Hyperliquid de opname weigerde."""
+        blind = getattr(self, "_yield_onleesbaar", None) or []
+        if blind:
+            logger.warning("TreasuryAgent: saldi onleesbaar (%s) — geen nieuwe bewegingen",
+                           ", ".join(map(str, blind)))
+        return bool(blind)
+
     def _check_hl_excess(self, hl: dict, all_proposals: list, opportunities: list) -> list:
         """
         Symmetric to _check_rebalance_needed(): if HL is significantly above the target
@@ -1328,8 +1339,6 @@ class TreasuryAgent:
         the excess to the best automated Arbitrum yield protocol.
         Safe: caps withdrawal at 90% of free margin so open positions are never touched.
         """
-        from utils.treasury_executor import get_total_yield_balance, get_arb_usdc_balance, _TREASURY_WALLET
-
         hl_balance  = hl.get("balance", 0)
         free_margin = hl.get("free_margin", 0)
         if hl_balance <= 0 or free_margin <= 0:
@@ -1340,10 +1349,16 @@ class TreasuryAgent:
         if _yield_beweging_onderweg(all_proposals):
             return all_proposals
 
+        # Strikt: een onleesbaar saldo als nul maakt het HL-doel te laag en het overschot te groot.
         try:
-            yield_bal     = get_total_yield_balance(_TREASURY_WALLET)
-            treasury_usdc = get_arb_usdc_balance(_TREASURY_WALLET)
-        except Exception:
+            from utils.verliesbewaking import _saldi_onchain
+            protocollen = self._load_protocol_config()
+            if not protocollen:
+                raise RuntimeError("protocolconfig leeg of onleesbaar")
+            saldi, treasury_usdc = _saldi_onchain(protocollen)
+            yield_bal = sum(saldi.values())
+        except Exception as e:
+            logger.warning(f"TreasuryAgent: saldi onleesbaar ({e}) — geen HL-overschot verplaatst")
             return all_proposals
 
         total = round(hl_balance + yield_bal + treasury_usdc, 2)
@@ -1471,12 +1486,18 @@ class TreasuryAgent:
 
         Een saldo dat we niet kúnnen lezen (onbekend type, RPC weg) telt niet stil als
         nul mee: het protocol blijft dan uit de dict en er gaat een waarschuwing in de log.
+        `self._yield_onleesbaar` noemt ze, want voor wie alleen de dict leest is "ontbreekt"
+        niet van "leeg" te onderscheiden: de dagsnapshot boekte zo zes dagen $0 (23-12).
         """
+        self._yield_onleesbaar: list[str] = []
         # De strikte lezers: `get_aave_balance`/`get_erc4626_balance` geven 0.0 terug bij een
         # RPC-fout, en dat zou hier stil als "geen geld" tellen.
         from utils.treasury_executor import lees_aave_saldo, lees_erc4626_saldo, _TREASURY_WALLET
         balances: dict[str, float] = {}
-        for cfg in self._load_protocol_config():
+        protocollen = self._load_protocol_config()
+        if not protocollen:     # config onleesbaar geeft []; dat is geen "nergens geld"
+            self._yield_onleesbaar.append("protocolconfig")
+        for cfg in protocollen:
             pid   = cfg["id"]
             ptype = cfg.get("type", "")
             try:
@@ -1486,6 +1507,7 @@ class TreasuryAgent:
                     vault = cfg.get("vault_address")
                     if not vault:
                         logger.warning(f"TreasuryAgent: {pid} heeft geen vault_address — saldo onbekend")
+                        self._yield_onleesbaar.append(pid)
                         continue
                     balances[pid] = lees_erc4626_saldo(vault, _TREASURY_WALLET)
                 elif cfg.get("vault_address") or cfg.get("receipt_token") or cfg.get("comet_address"):
@@ -1494,12 +1516,14 @@ class TreasuryAgent:
                         f"TreasuryAgent: saldo van {pid} (type {ptype or 'onbekend'}) niet te lezen — "
                         "telt NIET als nul mee"
                     )
+                    self._yield_onleesbaar.append(pid)
                 else:
                     # Bewust niet geconfigureerd (compound zonder comet_address): geen alarm,
                     # anders staat er elke ronde een waarschuwing over iets dat uit staat.
                     logger.debug(f"TreasuryAgent: {pid} heeft geen adres — overgeslagen")
             except Exception as e:
                 logger.warning(f"TreasuryAgent: saldo van {pid} onleesbaar ({e}) — telt NIET als nul mee")
+                self._yield_onleesbaar.append(pid)
         return balances
 
     def _check_yield_switch(
@@ -2190,7 +2214,7 @@ class TreasuryAgent:
             except Exception as e:
                 logger.debug(f"TreasuryAgent fast: yield switch/diversification check failed: {e}")
             try:
-                if not self._deploy_geblokkeerd(all_proposals):
+                if not self._deploy_geblokkeerd(all_proposals) and not self._is_blind():
                     all_proposals = self._check_hl_excess(hl, all_proposals, cached_opps)
             except Exception as e:
                 logger.debug(f"TreasuryAgent fast: HL excess check failed: {e}")
@@ -2202,7 +2226,7 @@ class TreasuryAgent:
         # Ook niet naast een switch — APPROVED telt mee: de switch-check hierboven kan hem
         # deze ronde net hebben aangemaakt (A1-hertoets), en de cap ziet switchgeld niet.
         has_in_flight = _yield_beweging_onderweg(all_proposals)
-        if not has_in_flight and not self._deploy_geblokkeerd(all_proposals):
+        if not has_in_flight and not self._deploy_geblokkeerd(all_proposals) and not self._is_blind():
             treasury_usdc = get_arb_usdc_balance(_TREASURY_WALLET)
             if treasury_usdc >= _MIN_DEPLOY_USD:
                 cached_opps = self._load_cached_opportunities()
@@ -2241,7 +2265,7 @@ class TreasuryAgent:
 
     def run(self) -> dict:
         logger.info("💰 TreasuryAgent: analysing capital efficiency...")
-        from utils.treasury_executor import get_arb_usdc_balance, get_aave_balance, _TREASURY_WALLET
+        from utils.treasury_executor import get_arb_usdc_balance, lees_arb_usdc_saldo, _TREASURY_WALLET
 
         hl            = self.get_hl_snapshot()
         opportunities = self.get_yield_opportunities()
@@ -2253,6 +2277,14 @@ class TreasuryAgent:
             yield_balances = self._get_yield_balances()
         except Exception as e:
             logger.warning(f"Yield balance fetch failed: {e}")
+            self._yield_onleesbaar = ["alle protocollen"]
+        if not treasury_usdc:       # 0.0 kan ook een leesfout zijn; dat verschil telt hier
+            try:
+                treasury_usdc = lees_arb_usdc_saldo(_TREASURY_WALLET)
+            except Exception as e:
+                logger.warning(f"TreasuryAgent: USDC op de treasury-wallet onleesbaar ({e})")
+                self._yield_onleesbaar = list(getattr(self, "_yield_onleesbaar", [])) + ["treasury_wallet"]
+        blind = self._is_blind()
 
         total_yield   = sum(yield_balances.values())
         aave_balance  = yield_balances.get("aave-v3-arbitrum-usdc", 0.0)  # kept for proposal generation compat
@@ -2279,7 +2311,7 @@ class TreasuryAgent:
         # already belongs to that switch and must not be claimed by a new DEPLOY_YIELD.
         has_in_flight = _yield_beweging_onderweg(all_proposals)
         new_ones: list[dict] = []
-        if not has_in_flight and not self._deploy_geblokkeerd(all_proposals):
+        if not has_in_flight and not blind and not self._deploy_geblokkeerd(all_proposals):
             proposals = self.generate_proposals(
                 hl, opportunities,
                 treasury_usdc=treasury_usdc,
@@ -2290,7 +2322,7 @@ class TreasuryAgent:
             all_proposals = self._load_proposals()
 
         # Auto HL excess: move surplus above trading target to best yield protocol
-        if not self._deploy_geblokkeerd(all_proposals):
+        if not blind and not self._deploy_geblokkeerd(all_proposals):
             all_proposals = self._check_hl_excess(hl, all_proposals, opportunities)
 
         # Auto yield-switch + diversification — beide achter de retry-rem
@@ -2304,11 +2336,14 @@ class TreasuryAgent:
         # Meta-allocator: fund the thematic sleeve when below target (G2), or pull
         # excess idle capital back to the main pool when above band (G3). Mutually
         # exclusive per run (sleeve can't be both below trigger and above band).
-        all_proposals, _sleeve_notifs = self._check_sleeve_funding(
-            sleeve_allocation, grand_total, hl, all_proposals)
+        _sleeve_notifs, _rebal_notifs = [], []
+        if not blind:
+            all_proposals, _sleeve_notifs = self._check_sleeve_funding(
+                sleeve_allocation, grand_total, hl, all_proposals)
         all_proposals = self._execute_fund_sleeve(all_proposals)
-        all_proposals, _rebal_notifs = self._check_sleeve_rebalance(
-            sleeve_allocation, grand_total, all_proposals)
+        if not blind:
+            all_proposals, _rebal_notifs = self._check_sleeve_rebalance(
+                sleeve_allocation, grand_total, all_proposals)
         all_proposals = self._execute_sleeve_rebalance(all_proposals)
         _sleeve_notifs = _sleeve_notifs + _rebal_notifs
 
@@ -2320,6 +2355,7 @@ class TreasuryAgent:
             "hl_snapshot":          hl,
             "aave_balance":         round(aave_balance, 2),
             "yield_balances":       {k: round(v, 2) for k, v in yield_balances.items()},
+            "yield_onleesbaar":     list(getattr(self, "_yield_onleesbaar", [])),
             "total_yield":          round(total_yield, 2),
             "treasury_wallet_usdc": round(treasury_usdc, 2),
             "total_portfolio":      total_portfolio,

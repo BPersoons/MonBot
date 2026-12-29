@@ -119,31 +119,20 @@ def _hyperliquid(ex):
 
 def _rente_en_kas():
     """Aave en andere renteprotocollen, plus losse USDC op de treasury-wallet."""
-    potjes = []
+    veilig = ("veilig", "Veilig — Aave en renteprotocollen")
+    kas = ("treasury_kas", "USDC op de treasury-wallet")
+    bron = "verliesbewaking._saldi_onchain()"
     try:
-        from utils.treasury_executor import (get_total_yield_balance,
-                                             get_arb_usdc_balance, _TREASURY_WALLET)
+        # De strikte lezer: get_total_yield_balance() en get_arb_usdc_balance() geven 0.0 bij
+        # een RPC-fout, en dan stond hier "$0, ok" bij een storing (29-12-2026).
+        from utils.verliesbewaking import _saldi_onchain
+        with open("config/treasury_protocols.json", encoding="utf-8") as fh:
+            saldi, wallet = _saldi_onchain(json.load(fh).get("protocols") or [])
     except Exception as e:
-        return [_potje("veilig", "Veilig — Aave en renteprotocollen", None,
-                       status="fout", detail="import faalde: %s" % str(e)[:90]),
-                _potje("treasury_kas", "USDC op de treasury-wallet", None,
-                       status="fout", detail="import faalde")]
-
-    try:
-        potjes.append(_potje("veilig", "Veilig — Aave en renteprotocollen",
-                             round(float(get_total_yield_balance(_TREASURY_WALLET)), 2),
-                             bron="get_total_yield_balance()"))
-    except Exception as e:
-        potjes.append(_potje("veilig", "Veilig — Aave en renteprotocollen", None,
-                             status="fout", detail=str(e)[:120]))
-    try:
-        potjes.append(_potje("treasury_kas", "USDC op de treasury-wallet",
-                             round(float(get_arb_usdc_balance(_TREASURY_WALLET)), 2),
-                             bron="get_arb_usdc_balance()"))
-    except Exception as e:
-        potjes.append(_potje("treasury_kas", "USDC op de treasury-wallet", None,
-                             status="fout", detail=str(e)[:120]))
-    return potjes
+        return [_potje(*p, None, status="fout", detail=str(e)[:120], bron=bron)
+                for p in (veilig, kas)]
+    return [_potje(*veilig, round(float(sum(saldi.values())), 2), bron=bron),
+            _potje(*kas, round(float(wallet), 2), bron=bron)]
 
 
 def _dip_koper():

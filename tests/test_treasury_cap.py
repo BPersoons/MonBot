@@ -257,8 +257,8 @@ def test_geen_hl_overschot_zolang_een_switch_loopt():
     for status, verwacht_gelezen in ((None, True), ("APPROVED", False), ("SWITCHING", False)):
         agent = _agent()
         voorstellen = [] if status is None else [{"id": "TRS_x", "type": "YIELD_SWITCH", "status": status}]
-        saldo = MagicMock(return_value=0.0)
-        with patch("utils.treasury_executor.get_total_yield_balance", saldo), \
+        saldo = MagicMock(return_value=({}, 0.0))
+        with patch("utils.verliesbewaking._saldi_onchain", saldo), \
              patch("utils.treasury_executor.get_arb_usdc_balance", return_value=0.0), \
              patch.object(agent, "_compute_target_allocation", return_value={"target_trade_usd": 1000.0}):
             uit = agent._check_hl_excess(hl, voorstellen, [_opp(BENCH)])
@@ -401,7 +401,7 @@ def test_de_twee_echte_botsingen_van_juli_kunnen_niet_meer():
         agent._conviction_reserved_usd = MagicMock(return_value=0.0)
         lopend = [{"id": "TRR_juli", "type": "REBALANCE", "status": rebalance_status,
                    "amount_usd": 267.28, "aave_withdrawn_at": "2026-07-23T15:14:42"}]
-        with patch("utils.treasury_executor.get_total_yield_balance", return_value=2500.0), \
+        with patch("utils.verliesbewaking._saldi_onchain", return_value=({"x": 2500.0}, 0.0)), \
              patch("utils.treasury_executor.get_arb_usdc_balance", return_value=267.28):
             uit = agent._check_hl_excess(hl, list(lopend), [_opp(BENCH)])
         assert uit == lopend, (

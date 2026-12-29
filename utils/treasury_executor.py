@@ -34,6 +34,7 @@ except Exception:
 
 import json
 import logging
+import re
 import threading
 import time
 import urllib.request
@@ -45,16 +46,22 @@ logger = logging.getLogger("TreasuryExecutor")
 _EXECUTION_LOCK = threading.Lock()
 
 # ── Arbitrum constants ────────────────────────────────────────────────────────
-# Multiple public RPCs — tried in order until one succeeds
+# Publieke RPC's, op volgorde geprobeerd tot er een slaagt. Gemeten 29-12-2026 vanaf de VM:
+# elk van de eerste vijf gaf 10 van 10 keer hetzelfde saldo, MITS we een eigen clientnaam
+# meesturen (zie _RPC_HEADERS). Tenderly was jarenlang de enige die werkte en sloot op
+# 23-12-2026 zijn gratis toegang (429); hij staat achteraan voor als dat terugkomt.
+# Weg: ankr (sleutel verplicht), zan.top en meowrpc (geen eth_call).
 _ARB_RPCS = [
-    "https://arbitrum.gateway.tenderly.co",       # public gateway; all methods work from GCP
-    "https://api.zan.top/arb-one",                # works for most methods from GCP (eth_call 429)
-    "https://arbitrum.drpc.org",                  # may 403 from datacenter IPs
-    "https://arbitrum.meowrpc.com",               # may 403 from datacenter IPs
-    "https://rpc.ankr.com/arbitrum",              # requires API key for eth_call
-    "https://1rpc.io/arb",                        # usage limit may apply
-    "https://arb1.arbitrum.io/rpc",               # may 403 from datacenter IPs
+    "https://arb1.arbitrum.io/rpc",               # van Arbitrum zelf
+    "https://arbitrum-one-rpc.publicnode.com",
+    "https://arbitrum.drpc.org",
+    "https://1rpc.io/arb",
+    "https://arb-one.api.pocket.network",
+    "https://arbitrum.gateway.tenderly.co",
 ]
+# Zonder User-Agent stuurt urllib "Python-urllib/3.x", en daarop geven arb1, drpc en 1rpc
+# altijd 403. Dat las hier maandenlang als "deze RPC's weigeren datacenter-IP's".
+_RPC_HEADERS = {"Content-Type": "application/json", "User-Agent": "json-rpc-client/1.0"}
 _ARB_RPC = _ARB_RPCS[0]  # default (overridden by _rpc() fallback logic)
 _USDC_ARB      = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"  # Native USDC (Circle)
 _AAVE_POOL_ARB = "0x794a61358D6845594F94dc1DB02A252b5b4814aD"  # Aave v3 Pool proxy
@@ -113,7 +120,8 @@ def _encode_allowance(owner: str, spender: str) -> str:
 def _is_revert(fout) -> bool:
     """Is deze RPC-fout een revert van de keten (en dus een uitslag, geen storing)?"""
     tekst = str(fout).lower()
-    return "revert" in tekst or "'code': 3" in tekst or '"code": 3' in tekst
+    # Exact code 3: codes als 30 en 35 zijn limieten van een RPC en moeten doorvallen.
+    return "revert" in tekst or re.search(r"""['"]code['"]:\s*3\b""", tekst) is not None
 
 
 def _rpc(method: str, params: list) -> object:
@@ -127,7 +135,7 @@ def _rpc(method: str, params: list) -> object:
                 req = urllib.request.Request(
                     rpc_url,
                     data=payload,
-                    headers={"Content-Type": "application/json"},
+                    headers=_RPC_HEADERS,
                     method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=15) as r:
@@ -228,8 +236,14 @@ def _simulate_tx(to: str, data: str, from_addr: str = "") -> None:
     logger.debug(f"TreasuryExecutor: dry-run OK ({to[:12]}…)")
 
 
+def lees_arb_usdc_saldo(address: str) -> float:
+    """USDC op `address`. **Gooit door** als de keten niet te lezen is."""
+    result = _rpc("eth_call", [{"to": _USDC_ARB, "data": _encode_balance_of(address)}, "latest"])
+    return _saldo_uit_antwoord(result, _USDC_ARB) / (10 ** _USDC_DECIMALS)
+
+
 def get_arb_usdc_balance(address: str) -> float:
-    """USDC balance at address on Arbitrum, in USD."""
+    """USDC balance at address on Arbitrum, in USD. 0.0 bij een fout."""
     try:
         result = _rpc("eth_call", [{"to": _USDC_ARB, "data": _encode_balance_of(address)}, "latest"])
         if not result or result == "0x":
@@ -251,6 +265,19 @@ def _wait_receipt(tx_hash: str, timeout: int = _TX_WAIT_S) -> dict | None:
             pass
         time.sleep(3)
     return None
+
+
+def _tx_bekend(tx_hash: str, pogingen: int = 3) -> bool:
+    """Kent de keten deze transactie? Bij twijfel (RPC weg) False: dan blijft de fout staan."""
+    for poging in range(pogingen):
+        if poging:
+            time.sleep(2)
+        try:
+            if _rpc("eth_getTransactionByHash", [tx_hash]):
+                return True
+        except Exception:
+            pass
+    return False
 
 
 def _send_tx(to: str, data: str, private_key: str, gas_limit: int, value: int = 0) -> str:
@@ -281,7 +308,18 @@ def _send_tx(to: str, data: str, private_key: str, gas_limit: int, value: int = 
         raw = "0x" + signed.raw_transaction.hex()
     except AttributeError:
         raw = "0x" + signed.rawTransaction.hex()
-    return _rpc("eth_sendRawTransaction", [raw])
+    try:
+        return _rpc("eth_sendRawTransaction", [raw])
+    except Exception as fout:
+        # Neemt de eerste RPC de transactie aan maar valt zijn antwoord weg, dan zegt de
+        # volgende "already known" of "nonce too low". Dat als mislukt boeken terwijl hij
+        # landt, laat kasbeheer dezelfde beweging opnieuw plannen (A1-audit 29-12). De hash
+        # ligt vast in de handtekening, dus vraag de keten zelf.
+        tx_hash = "0x" + bytes(signed.hash).hex()
+        if "already known" in str(fout).lower() or _tx_bekend(tx_hash):
+            logger.warning(f"TreasuryExecutor: verzenden gaf '{str(fout)[:80]}', maar {tx_hash} is bekend")
+            return tx_hash
+        raise
 
 
 def _estimate_gas(to: str, data: str, from_addr: str, fallback: int,

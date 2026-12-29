@@ -3,15 +3,15 @@
   "items": [
     {"datum": "2026-10-17", "vraag": "Kern bijstorten: ~16 stuks WEBN",
      "uitleg": "Stort ~€175 op DeGiro en koop ~16 WEBN (met de €41 kas). Brengt de kern van 37% naar 40%. Daarna in een sessie: /boek-order. Al gekocht? Geef aantal en prijs door, dan verdwijnt deze regel."},
-    {"datum": "2026-11-18", "vraag": "Dip-koper nu stoppen?",
-     "uitleg": "Zeven stops dit kwartaal; netto dit kwartaal −$60, inclusief funding. Nu ~$207, 29% onder zijn top. Hij betaalt ~8% per jaar funding op zijn posities; aandelenblootstelling kost via het indexfonds 0,07%. Advies: stoppen, posities reduceOnly sluiten, het geld terug naar het veilige potje. Akkoord? Zo niet, dan blijft de herbeoordeling op 22-12."},
     {"datum": "2026-11-18", "vraag": "HLP: nieuwe poort akkoord?",
      "uitleg": "Voorstel 16-11 (vervangt de poort van 4 weken): rollend 12 maanden minstens Aave + 3pp, geen rollend halfjaar onder nul, en een daling van hooguit 5% op dagdata. Tot dan geen geld in HLP. Akkoord of anders?"},
     {"datum": "2026-12-08", "vraag": "HYPE-basis afbouwen (één commando)",
      "uitleg": "De evaluatie haalde de lat niet: na twee maanden $115 op $115 inleg, en ook op papier levert HYPE nu ~5,3% per jaar tegen een lat van ~5,6%. Start in een sessie: ! bash scripts/basis_hype_afbouwen.sh. De volgende cyclus sluit de short en verkoopt de spot. Daarna in een sessie het geld (~$115) terug naar de hoofdwallet en de stroom boeken."},
     {"datum": "2026-12-19", "vraag": "Handelssleutel Hyperliquid vernieuwen (5 minuten)",
      "uitleg": "De sleutel van de hoofdwallet is op 11-12 verlopen. Geen haast: rente, overboekingen, dip-koper en HYPE-basis werken door. Alleen BTC/ETH kopen of verkopen en de funding-oogst kunnen nu niet, en daar staat niets open of gepland. Maak op Hyperliquid (hoofdwallet, More > API) een nieuwe API-wallet en zet adres en sleutel als nieuwe versie van HL_WALLET_ADDRESS en HL_PRIVATE_KEY in GCP Secret Manager. Daarna herstart een sessie de container. Plak de sleutel nooit in een chat."},
-    {"datum": "2026-12-22", "vraag": "Dip-koper: doorgaan?",
-     "uitleg": "Herbeoordeling na een kwartaal: verdient hij meer dan de Nasdaq-100 over dezelfde periode, gecorrigeerd voor beta?"}
+    {"datum": "2026-12-29", "vraag": "Dip-koper stoppen?",
+     "uitleg": "De herbeoordeling is niet gehaald: sinds 20-09 -19,0%, tegen -5,7% voor de Nasdaq-100 in dezelfde periode. Dit kwartaal verloor het potje $50 ($279 naar $230); gerealiseerd, na kosten, was het −$71. Advies: stoppen, posities reduceOnly sluiten en ~$224 terug naar het veilige potje. Akkoord?"},
+    {"datum": "2026-12-30", "vraag": "Cijfers herstellen na de storing (één commando)",
+     "uitleg": "Door een storing boekte het systeem van 24 t/m 29-12 $0 voor het veilige potje. Het geld is er: $2.515 op Aave. Start vanaf 30-12 in een sessie: ! bash scripts/herstel_potjesreeks.sh --schrijf. Dat haalt de zes foute dagen uit de reeks en rekent de KPI's opnieuw uit. Zonder dit staat het rendement van het veilige potje 90 dagen lang op -100%."}
   ]
 }

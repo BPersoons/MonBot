@@ -106,6 +106,15 @@ class SleeveNAV:
             logger.warning(f"treasury_state.json niet leesbaar: {e}")
             return None
 
+        # Kasbeheer laat een onleesbaar saldo weg uit yield_balances. Hieronder zou dat stil
+        # $0 worden: zo stond het veilige potje van 24 t/m 29-12-2026 op nul en H1 op -$2.606,
+        # terwijl er $2.515 op Aave stond. Zelfde regel als bij de andere bronnen: wachten.
+        onleesbaar = ts.get("yield_onleesbaar")
+        if onleesbaar:
+            logger.warning("Rentesaldo onleesbaar (%s) — snapshot uitgesteld",
+                           ", ".join(map(str, onleesbaar)))
+            return None
+
         sleeves = {s: 0.0 for s in self.config["sleeves"]}
         venues: dict = {}
         src_map = self.config.get("source_map", {})

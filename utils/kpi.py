@@ -87,6 +87,7 @@ def bereken(hist, stromen, register, kosten_per_dag, aave_apy_per_dag,
     kosten = 0.0
     groei = 1.0
     dagen = 0
+    kalenderdagen = 0      # een gat in de reeks telt als één interval maar duurt langer
     datums = []
     dip_delta = 0.0
     dip_gaten = []
@@ -119,6 +120,7 @@ def bereken(hist, stromen, register, kosten_per_dag, aave_apy_per_dag,
             groei *= (1.0 + r)
         kosten += sum(float(kosten_per_dag[k]) for k in bekend)
         dagen += 1
+        kalenderdagen += len(kosten_dagen)
         datums.append(d)
         # Per meegeteld interval, net als de potjes en de kosten: een dag zonder kosten telt
         # voor niemand mee (A1 10-11: 23 en 24-08 telden wel voor de dip-koper, +$8,87).
@@ -135,7 +137,7 @@ def bereken(hist, stromen, register, kosten_per_dag, aave_apy_per_dag,
     dip_meetbaar = not dip_gaten
     opbrengst = sum(opbrengst_potjes.values()) + dip_delta
 
-    rendement_jaar_pct = ((groei ** (365.0 / dagen) - 1.0) * 100.0) if dagen else None
+    rendement_jaar_pct = ((groei ** (365.0 / kalenderdagen) - 1.0) * 100.0) if dagen else None
     aave = [aave_apy_per_dag[d] for d in datums if d in aave_apy_per_dag]
     aave_gem = sum(aave) / len(aave) if aave else None
     if rendement_jaar_pct is not None and aave_gem is None:

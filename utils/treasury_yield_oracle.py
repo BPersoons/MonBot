@@ -24,21 +24,21 @@ import urllib.request
 logger = logging.getLogger("YieldOracle")
 
 # ── Constants ─────────────────────────────────────────────────────────────────
-# Eén lijst met de executor: die had er zeven, deze drie — waarvan er twee dood zijn
-# (1rpc 403, ankr "API key required", gemeten 2026-09-19). Daardoor hing de verliesbewaking
-# en de strikte saldo-lezing feitelijk aan Tenderly alleen (audit 19-09, bevinding 6).
+# Eén lijst en één set headers met de executor, zodat bewaking en kasbeheer nooit op
+# verschillende RPC's leunen (audit 19-09, bevinding 6; uitval van Tenderly 23-12).
 try:
-    from utils.treasury_executor import _ARB_RPCS as _ARB_RPCS_GEDEELD
+    from utils.treasury_executor import _ARB_RPCS as _ARB_RPCS_GEDEELD, _RPC_HEADERS
     _ARB_RPCS = list(_ARB_RPCS_GEDEELD)
 except Exception:          # executor niet importeerbaar: eigen minimum, luid in de log
     logging.getLogger("TreasuryYieldOracle").warning(
         "RPC-lijst van de executor niet te lezen — terugval op de eigen lijst")
     _ARB_RPCS = [
-        "https://arbitrum.gateway.tenderly.co",
-        "https://api.zan.top/arb-one",
+        "https://arb1.arbitrum.io/rpc",
+        "https://arbitrum-one-rpc.publicnode.com",
         "https://arbitrum.drpc.org",
     ]
-_POGINGEN = 3          # rondes over de lijst; alleen Tenderly werkt vanaf GCP
+    _RPC_HEADERS = {"Content-Type": "application/json", "User-Agent": "json-rpc-client/1.0"}
+_POGINGEN = 3          # rondes over de hele lijst
 _PAUZE_SEC = 0.6       # oplopend: 0,6 s en 1,2 s tussen de rondes
 _AAVE_POOL = "0x794a61358D6845594F94dc1DB02A252b5b4814aD"
 _USDC_ARB  = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
@@ -57,10 +57,8 @@ def _eth_call(to: str, data: str) -> str:
         "params": [{"to": to, "data": data}, "latest"],
         "id": 1,
     }).encode()
-    # Meer endpoints geven hier geen redundantie: vanaf GCP werkt alleen Tenderly, de rest
-    # geeft 403/429 (gemeten 19-09 in de container, en eerder al vastgelegd in memory).
-    # De echte buffer is dus OPNIEUW PROBEREN. Dat telt: sinds de saldo-lezing strikt is,
-    # legt één mislukte ronde de hele kasbeheerbeweging stil.
+    # Twee buffers: meerdere endpoints, en opnieuw proberen. Sinds de saldo-lezing strikt
+    # is, legt één mislukte ronde de hele kasbeheerbeweging stil.
     last_exc: Exception = RuntimeError("no RPCs configured")
     for poging in range(_POGINGEN):
         if poging:
@@ -69,7 +67,7 @@ def _eth_call(to: str, data: str) -> str:
             try:
                 req = urllib.request.Request(
                     url, data=payload,
-                    headers={"Content-Type": "application/json"}, method="POST",
+                    headers=_RPC_HEADERS, method="POST",
                 )
                 with urllib.request.urlopen(req, timeout=10) as r:
                     resp = json.loads(r.read())

@@ -65,7 +65,7 @@ KETENS = [
     ("BSC",       "https://bsc-dataseed.binance.org",                None,                              "BNB",  "binancecoin"),
     ("Polygon",   "https://polygon-bor-rpc.publicnode.com",          "https://polygon.blockscout.com",  "POL",  "matic-network"),
     ("Base",      "https://base-rpc.publicnode.com",                 "https://base.blockscout.com",     "ETH",  "ethereum"),
-    ("Arbitrum",  "https://arbitrum.gateway.tenderly.co",            "https://arbitrum.blockscout.com", "ETH",  "ethereum"),
+    ("Arbitrum",  "https://arbitrum-one-rpc.publicnode.com",         "https://arbitrum.blockscout.com", "ETH",  "ethereum"),
     ("Optimism",  "https://optimism-rpc.publicnode.com",             "https://optimism.blockscout.com", "ETH",  "ethereum"),
     ("Avalanche", "https://avalanche-c-chain-rpc.publicnode.com",    None,                              "AVAX", "avalanche-2"),
     ("Gnosis",    "https://rpc.gnosischain.com",                     "https://gnosis.blockscout.com",   "XDAI", "xdai"),
