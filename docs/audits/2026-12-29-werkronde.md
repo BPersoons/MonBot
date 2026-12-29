@@ -62,3 +62,11 @@ De 69 pogingen had ik gemist; ze zijn zelf bevestigd in `treasury_proposals.json
 
 **r2 (29-12): GO.** Restpunten: lege protocolconfig telt nu als blind (toets); toets voor kalenderdagen toegevoegd; lezen op het blok van de receipt staat als voorwaarde in PLAN, vóór geld via Arbitrum beweegt.
 - Vraag 2: als de dip-koper stopt, kan `sleeve_rebalance` uit; meenemen in die stap.
+
+## Uitvoering (29-12)
+- `predeploy.py` GROEN, 785 toetsen. Commit `d9c2895`, CI groen. **Full deploy** 08:31 UTC, live verificatie 10/10.
+- Daarna: dashboard 200, 0 herstarts, NAV $5.226,75, `yield_onleesbaar` leeg, Aave $2.514,90, totaal kasbeheer $2.773,13, vijf reduceOnly-stops, `onmeetbaar` van de verliesbewaking leeg.
+- Vlak vóór de herstart (08:28 UTC) kwam er nog één blinde bestelling bij (de 70e); na de deploy geen nieuwe in de eerste volledige ronde.
+- Proefdraai van het herstelscript op de VM weigert zoals bedoeld: de laatste snapshot is zelf nog fout. Vanaf 30-12 kan Bart het starten.
+- Geen kapitaalbeweging. Overzichtspagina gebouwd, niet gepubliceerd.
+- Geen nieuw idee op papier deze ronde: de storing ging voor.
