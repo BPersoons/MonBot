@@ -40,8 +40,8 @@
           "hoogste_winst_pct": 10.658471475462793
         }
       },
-      "kas_eur": -1.3372104870105597,
-      "laatste_dag": "2026-12-28",
+      "kas_eur": -1.3499339219303712,
+      "laatste_dag": "2026-12-29",
       "kern_stuks": 0.0,
       "maatstaf_start": {
         "kern": 13.07800006866455,
@@ -456,6 +456,12 @@
           "waarde_eur": 84.4158,
           "kern_eur": 101.1011,
           "thema_eur": 81.6408
+        },
+        {
+          "dag": "2026-12-29",
+          "waarde_eur": 83.0874,
+          "kern_eur": 101.1011,
+          "thema_eur": 81.6408
         }
       ]
     },
@@ -509,7 +515,7 @@
         }
       },
       "kas_eur": 93.02259608944328,
-      "laatste_dag": "2026-12-28",
+      "laatste_dag": "2026-12-29",
       "kern_stuks": 0.0,
       "maatstaf_start": {
         "kern": 13.07800006866455,
@@ -930,6 +936,12 @@
           "waarde_eur": 386.5175,
           "kern_eur": 505.5054,
           "thema_eur": 409.5311
+        },
+        {
+          "dag": "2026-12-29",
+          "waarde_eur": 383.8621,
+          "kern_eur": 505.5054,
+          "thema_eur": 409.5311
         }
       ]
     },
@@ -997,7 +1009,7 @@
         }
       },
       "kas_eur": 0.0,
-      "laatste_dag": "2026-12-28",
+      "laatste_dag": "2026-12-29",
       "kern_stuks": 0.0,
       "maatstaf_start": {
         "kern": 13.07800006866455,
@@ -1410,6 +1422,12 @@
         {
           "dag": "2026-12-28",
           "waarde_eur": 431.2525,
+          "kern_eur": 505.5054,
+          "thema_eur": 478.3163
+        },
+        {
+          "dag": "2026-12-29",
+          "waarde_eur": 432.9559,
           "kern_eur": 505.5054,
           "thema_eur": 478.3163
         }
