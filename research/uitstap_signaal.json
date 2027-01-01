@@ -162,6 +162,14 @@
       "stand": "in",
       "controle_stand": "in",
       "teruggerekend": false
+    },
+    {
+      "maand": "2026-12",
+      "slot": 13.338,
+      "gem10": 12.5884,
+      "stand": "in",
+      "controle_stand": "in",
+      "teruggerekend": false
     }
   ]
 }
